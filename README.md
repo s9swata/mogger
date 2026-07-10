@@ -142,6 +142,18 @@ See `.env.example`. Never commit real keys.
 
 ---
 
+## Website
+
+Marketing site lives in `website/` and deploys to Cloudflare Pages:
+
+```bash
+npx wrangler pages deploy website --project-name=mogger
+```
+
+Production: **https://mogger.pages.dev**
+
+---
+
 ## License
 
 Private / all rights reserved unless otherwise noted.
