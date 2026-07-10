@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Mogger",
+    "slug": "mogger",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#09090b"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mogger.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "We need camera access to analyze facial features for symmetry and proportions."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.mogger.app",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/SupercellMagic-Regular.ttf"
+          ]
+        }
+      ],
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "We need camera access to analyze facial features for symmetry and proportions.",
+          "enableFrameProcessors": true
+        }
+      ],
+      "expo-asset"
+    ],
+    "scheme": "mogger"
+  }
+}

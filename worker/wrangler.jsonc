@@ -1,0 +1,12 @@
+{
+  "name": "mogger-tips",
+  "main": "tips.ts",
+  "compatibility_date": "2025-04-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mogger-db",
+      "database_id": "cf17677a-f87e-40c4-8fd7-48c27124a4dd"
+    }
+  ]
+}
