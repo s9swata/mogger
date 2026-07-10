@@ -15,6 +15,7 @@ import { font, fonts, type } from "../theme/typography";
 import { useFaceStore } from "../store/useFaceStore";
 import { useUserStore } from "../store/useUserStore";
 import { submitScore } from "../lib/api/leaderboard";
+import { claimUsername } from "../lib/api/username";
 import {
   toDisplayScores,
   type ScoreCard,
@@ -90,6 +91,8 @@ export default function ResultsScreen() {
   const error = useFaceStore((s) => s.error);
   const clearSession = useFaceStore((s) => s.clearSession);
   const username = useUserStore((s) => s.username);
+  const clientId = useUserStore((s) => s.clientId);
+  const ensureClientId = useUserStore((s) => s.ensureClientId);
 
   const [scoreStatus, setScoreStatus] = useState<
     "idle" | "saving" | "saved" | "error"
@@ -122,13 +125,16 @@ export default function ResultsScreen() {
     setScoreStatus("saving");
     void (async () => {
       try {
-        await submitScore(username, score);
+        const id = clientId ?? (await ensureClientId());
+        // Ensure this device owns the name (covers pre-unique installs)
+        await claimUsername(username, id);
+        await submitScore(username, score, id);
         setScoreStatus("saved");
       } catch {
         setScoreStatus("error");
       }
     })();
-  }, [lastMetrics, username]);
+  }, [lastMetrics, username, clientId, ensureClientId]);
 
   if (error) {
     return (

@@ -15,6 +15,10 @@ import { Redirect, useRouter } from "expo-router";
 import { colors } from "../theme/colors";
 import { font, fonts, type } from "../theme/typography";
 import { useUserStore } from "../store/useUserStore";
+import {
+  claimUsername,
+  UsernameTakenError,
+} from "../lib/api/username";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -22,9 +26,11 @@ export default function WelcomeScreen() {
   const loaded = useUserStore((s) => s.loaded);
   const loadUsername = useUserStore((s) => s.loadUsername);
   const setUsername = useUserStore((s) => s.setUsername);
+  const ensureClientId = useUserStore((s) => s.ensureClientId);
 
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     void loadUsername();
@@ -49,9 +55,18 @@ export default function WelcomeScreen() {
     const name = draft.trim();
     if (!name || saving) return;
     setSaving(true);
+    setError(null);
     try {
-      await setUsername(name);
+      const clientId = await ensureClientId();
+      const claimed = await claimUsername(name, clientId);
+      await setUsername(claimed.username);
       router.replace("/capture");
+    } catch (e) {
+      if (e instanceof UsernameTakenError) {
+        setError("That username is taken. Try another.");
+      } else {
+        setError("Could not save username. Check your connection.");
+      }
     } finally {
       setSaving(false);
     }
@@ -82,12 +97,15 @@ export default function WelcomeScreen() {
 
       <View style={styles.form}>
         <Text style={styles.label} numberOfLines={1}>
-          Pick a username
+          Choose your username
         </Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, error ? styles.inputError : null]}
           value={draft}
-          onChangeText={setDraft}
+          onChangeText={(t) => {
+            setDraft(t);
+            if (error) setError(null);
+          }}
           placeholder="e.g. jawline_king"
           placeholderTextColor={colors.tertiaryLabel}
           autoCapitalize="none"
@@ -98,10 +116,11 @@ export default function WelcomeScreen() {
             void onContinue();
           }}
         />
-        <Text style={styles.hint}>
-          Usernames don&apos;t have to be unique — we track you with a private
-          id.
-        </Text>
+        {error ? (
+          <Text style={styles.errorText} numberOfLines={2}>
+            {error}
+          </Text>
+        ) : null}
 
         <Pressable
           style={[styles.button, !canContinue && styles.buttonDisabled]}
@@ -193,12 +212,13 @@ const styles = StyleSheet.create({
     color: colors.label,
     borderCurve: "continuous",
   },
-  hint: {
+  inputError: {
+    borderColor: colors.systemRed,
+  },
+  errorText: {
     ...font,
-    fontSize: type.xs,
-    color: colors.tertiaryLabel,
-    marginBottom: 4,
-    lineHeight: 16,
+    fontSize: type.sm,
+    color: colors.systemRed,
   },
   button: {
     paddingVertical: 14,

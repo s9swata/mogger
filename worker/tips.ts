@@ -188,6 +188,91 @@ async function handleTips(request: Request, env: Env): Promise<Response> {
   return json(response);
 }
 
+function normalizeUsername(raw: string): string {
+  return raw.trim().slice(0, 32);
+}
+
+function isValidClientId(id: string): boolean {
+  // UUID v4-ish or any stable non-empty token from the device
+  return id.length >= 8 && id.length <= 64;
+}
+
+/** Claim a unique username for this client device id. */
+async function handleClaimUsername(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = (await request.json()) as {
+    username?: string;
+    clientId?: string;
+  };
+
+  const username = body.username ? normalizeUsername(body.username) : "";
+  const clientId = body.clientId?.trim() ?? "";
+
+  if (!username || username.length < 1) {
+    return json({ error: "Username must be 1–32 characters" }, 400);
+  }
+
+  if (!isValidClientId(clientId)) {
+    return json({ error: "Invalid client id" }, 400);
+  }
+
+  const existingByName = await env.DB.prepare(
+    `SELECT id, username FROM users WHERE username = ? COLLATE NOCASE`,
+  )
+    .bind(username)
+    .first<{ id: string; username: string }>();
+
+  if (existingByName && existingByName.id !== clientId) {
+    return json({ error: "Username is already taken" }, 409);
+  }
+
+  const existingByClient = await env.DB.prepare(
+    `SELECT id, username FROM users WHERE id = ?`,
+  )
+    .bind(clientId)
+    .first<{ id: string; username: string }>();
+
+  const now = Date.now();
+
+  if (existingByClient) {
+    // Same device may keep or rename if new name is free
+    if (
+      existingByClient.username.toLowerCase() !== username.toLowerCase()
+    ) {
+      await env.DB.prepare(
+        `UPDATE users SET username = ? WHERE id = ?`,
+      )
+        .bind(username, clientId)
+        .run();
+    }
+    return json({
+      clientId,
+      username,
+      created: false,
+    });
+  }
+
+  if (existingByName && existingByName.id === clientId) {
+    return json({ clientId, username: existingByName.username, created: false });
+  }
+
+  try {
+    await env.DB.prepare(
+      `INSERT INTO users (id, username, created_at) VALUES (?, ?, ?)`,
+    )
+      .bind(clientId, username, now)
+      .run();
+  } catch (e) {
+    // Race: unique constraint
+    console.error("claim username insert failed", e);
+    return json({ error: "Username is already taken" }, 409);
+  }
+
+  return json({ clientId, username, created: true });
+}
+
 async function handleSubmitScore(
   request: Request,
   env: Env,
@@ -195,32 +280,56 @@ async function handleSubmitScore(
   const body = (await request.json()) as {
     username?: string;
     score?: number;
+    clientId?: string;
   };
 
-  const username = body.username?.trim();
+  const username = body.username ? normalizeUsername(body.username) : "";
+  const clientId = body.clientId?.trim() ?? "";
   const score = body.score;
 
-  if (!username || username.length < 1 || username.length > 32) {
+  if (!username || username.length < 1) {
     return json({ error: "Username must be 1–32 characters" }, 400);
+  }
+
+  if (!isValidClientId(clientId)) {
+    return json({ error: "Invalid client id" }, 400);
   }
 
   if (typeof score !== "number" || !Number.isFinite(score)) {
     return json({ error: "Invalid score" }, 400);
   }
 
+  const owner = await env.DB.prepare(
+    `SELECT id, username FROM users WHERE username = ? COLLATE NOCASE`,
+  )
+    .bind(username)
+    .first<{ id: string; username: string }>();
+
+  if (!owner) {
+    return json(
+      { error: "Username not registered. Claim a username first." },
+      403,
+    );
+  }
+
+  if (owner.id !== clientId) {
+    return json({ error: "Username is already taken" }, 403);
+  }
+
   const clamped = Math.max(0, Math.min(100, score));
   const id = crypto.randomUUID();
   const createdAt = Date.now();
 
+  // Store the canonical claimed casing
   await env.DB.prepare(
     `INSERT INTO scores (id, username, score, created_at) VALUES (?, ?, ?, ?)`,
   )
-    .bind(id, username, clamped, createdAt)
+    .bind(id, owner.username, clamped, createdAt)
     .run();
 
   return json({
     id,
-    username,
+    username: owner.username,
     score: clamped,
     createdAt,
   });
@@ -293,6 +402,13 @@ export default {
 
       if (request.method === "POST" && path === "/scores") {
         return await handleSubmitScore(request, env);
+      }
+
+      if (
+        request.method === "POST" &&
+        (path === "/usernames" || path === "/username")
+      ) {
+        return await handleClaimUsername(request, env);
       }
 
       if (request.method === "GET" && path === "/leaderboard") {

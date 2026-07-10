@@ -22,11 +22,12 @@ function baseUrl(): string {
 export async function submitScore(
   username: string,
   score: number,
+  clientId: string,
 ): Promise<SubmitScoreResult> {
   const res = await fetch(`${baseUrl()}/scores`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, score }),
+    body: JSON.stringify({ username, score, clientId }),
   });
 
   if (!res.ok) {

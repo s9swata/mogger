@@ -10,7 +10,7 @@ Photos stay **on-device**. Only username + score (and metric payloads for tips) 
 
 ## Features
 
-- **Welcome** — pick a username (not required to be unique; server uses a UUID per score row)
+- **Welcome** — claim a **unique** username (bound to a device id; score rows still use their own UUIDs)
 - **Camera scan** — Vision Camera front capture
 - **Analysis** — geometry + weighted looksmax composite score
 - **Results** — photo, mog score, breakdown cards
